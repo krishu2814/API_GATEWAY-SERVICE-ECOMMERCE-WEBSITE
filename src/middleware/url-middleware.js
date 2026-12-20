@@ -3,10 +3,11 @@ const { SECRET_TOKEN } = require('../config/serverConfig');
 
 const Authentication = (req, res, next) => {
     try {
-        // Strip any client-supplied x-user-* headers to prevent header spoofing
+        // Strip any client-supplied x-user-* and internal service headers to prevent spoofing
         delete req.headers['x-user-id'];
         delete req.headers['x-user-role'];
         delete req.headers['x-user-email'];
+        delete req.headers['x-internal-service-key'];
 
         const authHeader = req.headers.authorization;
         if (!authHeader || !authHeader.startsWith('Bearer ')) {
