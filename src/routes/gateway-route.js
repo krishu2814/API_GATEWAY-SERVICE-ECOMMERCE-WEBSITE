@@ -121,10 +121,12 @@ router.use(
   "/ai",
   generalRateLimiter,
   (req, res, next) => {
-    // Public & Guest access for AI Chat assistant and diagnostic endpoints
+    // Public & Guest access for AI Chat assistant, policy search, and diagnostic endpoints
     if (
       req.path.startsWith("/agent/chat") ||
       req.path.startsWith("/v1/agent/chat") ||
+      (req.method === "GET" &&
+        (req.path === "/support/policy/search" || req.path === "/v1/support/policy/search")) ||
       req.path === "/health" ||
       req.path === "/ping"
     ) {
