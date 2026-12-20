@@ -35,7 +35,9 @@ class GatewayController {
       if (error.response?.headers?.["x-cache"]) {
         res.setHeader("X-Cache", error.response.headers["x-cache"]);
       }
-      const status = error.response?.status || (error.code === "ECONNREFUSED" ? 503 : 502);
+      const status =
+        error.response?.status ||
+        (error.code === "ECONNABORTED" ? 504 : error.code === "ECONNREFUSED" ? 503 : 502);
       const message = error.response?.data?.message || error.message || "API Gateway routing failure";
       return res.status(status).json(
         error.response?.data || {

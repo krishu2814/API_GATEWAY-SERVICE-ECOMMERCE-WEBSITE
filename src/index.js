@@ -4,7 +4,13 @@ const app = express();
 const { PORT } = require('./config/serverConfig');
 
 const setUpAndStartServer = async () => {
-    app.use(express.json());
+    app.use(
+        express.json({
+            verify: (req, _res, buf) => {
+                req.rawBody = buf;
+            },
+        })
+    );
     app.use(require('./middleware/correlation-middleware'));
 
     app.use('/api/v1', require('./routes/gateway-route'));

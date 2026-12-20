@@ -9,9 +9,11 @@ class UrlService {
           ? "/"
           : req.url;
       const targetUrl = `${serviceUrl}/api/v1${prefix}${cleanUrl}`;
-      // console.log('Forwarding request to:', targetUrl);
+      const isWebhook = cleanUrl.startsWith("/webhook");
+      const isAIRequest = (req.baseUrl || "").includes("/ai") || (req.originalUrl || "").includes("/ai/");
+
       const headers = {
-        "Content-Type": "application/json",
+        "Content-Type": req.headers["content-type"] || "application/json",
         Authorization: req.headers.authorization || "",
         "x-user-id": req.user?.id || req.user?._id || "",
         "x-user-role": req.user?.role || "",
@@ -21,22 +23,28 @@ class UrlService {
       if (process.env.INTERNAL_SERVICE_SECRET) {
         headers["x-internal-service-key"] = process.env.INTERNAL_SERVICE_SECRET;
       }
+      if (req.headers["stripe-signature"]) {
+        headers["stripe-signature"] = req.headers["stripe-signature"];
+      }
+      if (req.headers["x-razorpay-signature"]) {
+        headers["x-razorpay-signature"] = req.headers["x-razorpay-signature"];
+      }
+      if (req.headers["idempotency-key"]) {
+        headers["idempotency-key"] = req.headers["idempotency-key"];
+      }
+
+      const payload = isWebhook && req.rawBody ? req.rawBody : req.body;
 
       const response = await axios({
         method: req.method,
         url: targetUrl,
         params: req.query,
-        data: req.body,
+        data: payload,
         headers,
+        timeout: isAIRequest ? 35000 : 15000,
       });
-      // console.log('Received response from service:', response.status);
       return response;
     } catch (error) {
-      // console.error('Error forwarding request:', error.message);
-      if (error.response) {
-        // console.log(error.response.status);
-        // console.log(error.response.data);
-      }
       throw error;
     }
   }
