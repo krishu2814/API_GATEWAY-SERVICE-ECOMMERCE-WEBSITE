@@ -11,6 +11,10 @@ class UrlService {
       const targetUrl = `${serviceUrl}/api/v1${prefix}${cleanUrl}`;
       const isWebhook = cleanUrl.startsWith("/webhook");
       const isAIRequest = (req.baseUrl || "").includes("/ai") || (req.originalUrl || "").includes("/ai/");
+      const isStream =
+        cleanUrl === "/stream" ||
+        cleanUrl.startsWith("/stream?") ||
+        (req.headers.accept || "").includes("text/event-stream");
 
       const headers = {
         "Content-Type": req.headers["content-type"] || "application/json",
@@ -20,6 +24,9 @@ class UrlService {
         "x-user-email": req.user?.email || "",
         "x-correlation-id": req.correlationId || "",
       };
+      if (isStream) {
+        headers.Accept = "text/event-stream";
+      }
       if (process.env.INTERNAL_SERVICE_SECRET) {
         headers["x-internal-service-key"] = process.env.INTERNAL_SERVICE_SECRET;
       }
@@ -39,9 +46,10 @@ class UrlService {
         method: req.method,
         url: targetUrl,
         params: req.query,
-        data: payload,
+        ...(isStream && req.method === "GET" ? {} : { data: payload }),
         headers,
-        timeout: isAIRequest ? 35000 : 15000,
+        responseType: isStream ? "stream" : "json",
+        timeout: isStream ? 0 : isAIRequest ? 35000 : 15000,
       });
       return response;
     } catch (error) {

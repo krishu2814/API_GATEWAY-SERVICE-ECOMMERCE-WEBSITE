@@ -13,7 +13,6 @@ class GatewayController {
         prefix,
       );
 
-      // Forward downstream custom headers (e.g. X-Cache, X-Correlation-ID)
       if (response.headers) {
         if (response.headers["x-cache"]) {
           res.setHeader("X-Cache", response.headers["x-cache"]);
@@ -27,6 +26,31 @@ class GatewayController {
         res.setHeader("X-Correlation-ID", req.correlationId);
       }
 
+      const contentType = response.headers?.["content-type"] || "";
+      if (
+        contentType.includes("text/event-stream") ||
+        typeof response.data?.pipe === "function"
+      ) {
+        res.status(response.status || 200);
+        res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+        res.setHeader("Cache-Control", "no-cache, no-transform");
+        res.setHeader("Connection", "keep-alive");
+        res.setHeader("X-Accel-Buffering", "no");
+        if (typeof res.flushHeaders === "function") {
+          res.flushHeaders();
+        }
+
+        response.data.pipe(res);
+        req.on("close", () => {
+          try {
+            response.data.destroy();
+          } catch {
+            // Ignore cleanup errors on already-closed stream
+          }
+        });
+        return;
+      }
+
       return res.status(response.status).json(response.data);
     } catch (error) {
       if (req.correlationId) {
@@ -38,9 +62,15 @@ class GatewayController {
       const status =
         error.response?.status ||
         (error.code === "ECONNABORTED" ? 504 : error.code === "ECONNREFUSED" ? 503 : 502);
-      const message = error.response?.data?.message || error.message || "API Gateway routing failure";
+
+      const errorData =
+        error.response?.data && typeof error.response.data.pipe !== "function"
+          ? error.response.data
+          : null;
+      const message = errorData?.message || error.message || "API Gateway routing failure";
+
       return res.status(status).json(
-        error.response?.data || {
+        errorData || {
           success: false,
           message,
           errorCode: error.code || "GATEWAY_ROUTING_ERROR",
